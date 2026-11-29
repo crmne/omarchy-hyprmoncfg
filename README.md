@@ -108,6 +108,7 @@ A small background service is what watches for this. It catches hotplug, lid and
 
 - Main pages are now `1 Layout`, `2 Workspaces`, `3 Profiles`; the 2/3 shortcuts have swapped
 - Off and mirrored displays have selectable cards; select an off display to edit its Enabled setting
+- Right-click a canvas card, or an Off strip chip, to turn that display off or on at once: a clean draft applies and saves the profile in use through Keep/Revert
 - Profile actions are available with right-click, the visible menu button, or `Shift+F10`; deletion asks for confirmation
 - Use a saved profile directly with a 30-second preview; automatic selection need not be disabled first
 - Setup status and Create profile are available in compact and expanded views; the expanded header groups Identify all, Keys, TUI, and Compact without duplicating setup text

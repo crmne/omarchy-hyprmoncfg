@@ -894,25 +894,34 @@ Panel {
   // holds for the whole chain, and any end to it drops what was left.
   property var outputEditQueue: []
   property bool applyAfterOutputEdits: false
+  // A saved profile in use takes the change with it, so a display switched off
+  // from the canvas menu stays off after hotplug and wake.
+  property bool saveAfterOutputEdits: false
   onEditPendingChanged: if (!root.editPending) {
     root.outputEditQueue = []
     root.applyAfterOutputEdits = false
+    root.saveAfterOutputEdits = false
   }
 
-  function editOutputs(edits, applyAfter) {
+  function editOutputs(edits, applyAfter, saveAfter) {
     if (edits.length === 0 || !root.managedChecked || !root.editorReady || root.editPending
         || root.previewTransaction !== "") return
     root.outputEditQueue = edits.slice(1)
     root.applyAfterOutputEdits = applyAfter === true
+    root.saveAfterOutputEdits = saveAfter === true
     root.editDraft(edits[0])
   }
 
   function finishOutputEdit() {
     var queued = root.outputEditQueue
     var applyAfter = root.applyAfterOutputEdits
+    var saveAfter = root.saveAfterOutputEdits
     root.editPending = false
-    if (queued.length > 0) root.editOutputs(queued, applyAfter)
-    else if (applyAfter) root.applyDraft()
+    if (queued.length > 0) root.editOutputs(queued, applyAfter, saveAfter)
+    else if (applyAfter) {
+      if (saveAfter && root.draftName() !== "") root.previewDraft()
+      else root.applyDraft()
+    }
   }
 
   // Where the externals sat before Mirror, for Extend after a Keep has reloaded
@@ -956,6 +965,25 @@ Panel {
       return
     }
     root.editDraft(edit)
+  }
+
+  // The canvas menu's on/off action, unlike the inspector's Enabled toggle,
+  // applies at once (Keep/Revert) and writes the profile in use, so a display
+  // stays off across hotplug and wake. A draft with other edits only gains the
+  // change, so unrelated edits are never applied with it.
+  function setOutputEnabled(key, enabled) {
+    if (!root.managedChecked || !root.editorReady || root.editPending
+        || root.previewTransaction !== "" || root.previewPending || root.daemonPreview) return
+    var output = Model.outputByKey(root.draftProfile, key)
+    if (!output) return
+    if (output.enabled === enabled) return
+    if (enabled === false && Model.enabledOutputCount(root.draftProfile) <= 1) {
+      root.lastError = Strings.t("error.keepOneEnabled", "At least one display must stay enabled.")
+      return
+    }
+    root.lastError = ""
+    root.editOutputs([{ output_key: String(key), enabled: enabled === true }], true,
+      !root.draftDirty && root.draftName() !== "")
   }
 
   // ---- Scale descriptions from the daemon's scale_info (sharpness is Go's).
@@ -5358,6 +5386,7 @@ Panel {
     id: rotateMenu
     parent: keyCatcher
     property string targetKey: ""
+    startIndex: 0
     preferredWidth: Style.space(160)
     rowHeight: Style.space(36)
     foreground: root.foreground
@@ -5365,10 +5394,15 @@ Panel {
     accent: Commons.Color.accent
     fontFamily: root.fontFamily
     fontSize: Style.font.body
-    actions: Model.rotationMenuActions(Model.outputByKey(root.draftProfile, targetKey),
-      Model.rotationAutoSupported(root.editorDocument.displays, targetKey))
+    actions: Model.displayMenuActions(Model.outputByKey(root.draftProfile, targetKey),
+      Model.rotationAutoSupported(root.editorDocument.displays, targetKey),
+      Model.enabledOutputCount(root.draftProfile))
     onClosed: Qt.callLater(function() { keyCatcher.forceActiveFocus() })
-    onChosen: function(value) { root.rotateOutput(targetKey, value) }
+    onChosen: function(value) {
+      if (value !== "power") { root.rotateOutput(targetKey, value); return }
+      var output = Model.outputByKey(root.draftProfile, targetKey)
+      root.setOutputEnabled(targetKey, !(output && output.enabled !== false))
+    }
   }
 
   FocusScope {
