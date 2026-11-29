@@ -54,9 +54,17 @@ function parseEnvelope(raw) {
 
 // A status subscription observes other clients too. Only an abandoned preview
 // may be adopted; a live TUI must retain its own confirmation and keyboard.
-function canConfirmPreview(pending, transactionId) {
+// ownedTransactionId is the preview this client started or asked to settle,
+// never one it merely adopted: an adopted preview stops being confirmable as
+// soon as the daemon reports another client holds it again.
+function canConfirmPreview(pending, ownedTransactionId) {
   var id = pending ? String(pending.transaction_id || "") : ""
-  return id !== "" && (id === transactionId || pending.reclaimable === true)
+  return id !== "" && (id === ownedTransactionId || pending.reclaimable === true)
+}
+
+// The daemon refuses to settle a preview another live client holds.
+function previewOwnedElsewhere(error) {
+  return /belongs to another client/.test(String((error || {}).message || ""))
 }
 
 function mirrorTarget(monitor) {
@@ -2146,6 +2154,7 @@ if (typeof module !== "undefined") {
     installProcessArgs: installProcessArgs,
     parseEnvelope: parseEnvelope,
     canConfirmPreview: canConfirmPreview,
+    previewOwnedElsewhere: previewOwnedElsewhere,
     monitorStateSignature: monitorStateSignature,
     monitorSnapshotsMatch: monitorSnapshotsMatch,
     hiddenDisplays: hiddenDisplays,

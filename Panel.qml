@@ -131,6 +131,9 @@ Panel {
   property bool creatingProfile: false
   property string saveName: ""
   property string previewTransaction: ""
+  // The preview this panel started or asked to settle, as opposed to one it
+  // adopted while the daemon offered it as reclaimable.
+  property string ownedPreviewTransaction: ""
   property string previewKind: ""
   property string previewDeadline: ""
   property int previewSeconds: 0
@@ -1686,6 +1689,7 @@ Panel {
       if (!root.previewCoordinator.keep()) root.previewPending = false
       return
     }
+    root.ownedPreviewTransaction = root.previewTransaction
     root.send("commit", {
       transaction_id: root.previewTransaction,
       save: root.previewKind === "draft"
@@ -1700,11 +1704,13 @@ Panel {
       if (!root.previewCoordinator.revert()) root.previewPending = false
       return
     }
+    root.ownedPreviewTransaction = root.previewTransaction
     root.send("revert", { transaction_id: root.previewTransaction }, { kind: root.previewKind })
   }
 
   function clearPreview(reload) {
     root.previewTransaction = ""
+    root.ownedPreviewTransaction = ""
     root.previewKind = ""
     root.previewDeadline = ""
     root.previewSeconds = 0
@@ -1751,7 +1757,12 @@ Panel {
     if (id !== "") {
       var coordinated = root.previewCoordinator
         && String(root.previewCoordinator.transactionId || "") === id
-      if (!coordinated && !Model.canConfirmPreview(pending, root.previewTransaction)) return
+      if (!coordinated && !Model.canConfirmPreview(pending, root.ownedPreviewTransaction)) {
+        // Another client holds the preview this panel adopted, such as a TUI
+        // whose connection came back. Leave its confirmation to that client.
+        if (root.previewTransaction === id && !root.previewPending) root.clearPreview(false)
+        return
+      }
       // The shell service recovers abandoned previews when it is available.
       if (!coordinated && root.previewTransaction !== id
           && root.previewCoordinatorReady("keep")) return
@@ -1805,6 +1816,10 @@ Panel {
       if (method === "editor_state") root.editorLoading = false
       if (method === "edit_profile") root.editPending = false
       if (method === "preview" || method === "commit" || method === "revert") root.previewPending = false
+      if ((method === "commit" || method === "revert") && Model.previewOwnedElsewhere(envelope.error)) {
+        root.clearPreview(false)
+        return
+      }
       if (method === "set_profile_auto") root.profileModePending = false
       if (method === "set_rotation") root.rotationLockPending = false
       root.lastError = String(envelope.error.message || Strings.t("error.requestFailed", "hyprmoncfg request failed"))
@@ -1856,6 +1871,7 @@ Panel {
     } else if (method === "preview") {
       var transaction = envelope.result || {}
       root.previewTransaction = String(transaction.id || "")
+      root.ownedPreviewTransaction = root.previewTransaction
       root.previewKind = String(context.kind || "profile")
       root.previewDeadline = String(transaction.deadline || "")
       root.previewPending = false

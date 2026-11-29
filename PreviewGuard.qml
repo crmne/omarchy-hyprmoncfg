@@ -57,6 +57,9 @@ Item {
     root.panelExpanded = value === true
   }
   property string transactionId: ""
+  // The transaction this connection started or has asked the daemon to
+  // settle. Anything else shown here was only adopted while reclaimable.
+  property string ownedTransactionId: ""
   property string profileName: ""
   property string deadline: ""
   property int seconds: 0
@@ -235,7 +238,11 @@ Item {
     if (root.send("commit", {
       transaction_id: root.transactionId,
       save: root.saveOnCommit
-    }) !== "") return true
+    }) !== "") {
+      // Settling an adopted preview reclaims it for this connection.
+      root.ownedTransactionId = root.transactionId
+      return true
+    }
     root.actionPending = false
     root.actionError = Strings.t("preview.couldNotKeep", "Could not keep this display layout.")
     return false
@@ -253,7 +260,10 @@ Item {
     }
     root.actionPending = true
     root.actionError = ""
-    if (root.send("revert", { transaction_id: root.transactionId }) !== "") return true
+    if (root.send("revert", { transaction_id: root.transactionId }) !== "") {
+      root.ownedTransactionId = root.transactionId
+      return true
+    }
     root.actionPending = false
     root.actionError = Strings.t("preview.couldNotRestore", "Could not restore the previous display layout.")
     return false
@@ -261,6 +271,7 @@ Item {
 
   function clear() {
     root.transactionId = ""
+    root.ownedTransactionId = ""
     root.profileName = ""
     root.deadline = ""
     root.seconds = 0
@@ -284,7 +295,12 @@ Item {
   function syncPreview(pending) {
     var id = pending ? String(pending.transaction_id || "") : ""
     if (id !== "") {
-      if (!Model.canConfirmPreview(pending, root.transactionId)) return
+      if (!Model.canConfirmPreview(pending, root.ownedTransactionId)) {
+        // Another client holds the preview it was offering, such as a TUI
+        // whose connection came back. Leave the confirmation to that client.
+        if (root.transactionId === id && !root.actionPending) root.clear()
+        return
+      }
       if (root.transactionId !== id) {
         root.actionError = ""
         root.totalSeconds = 30
@@ -353,7 +369,8 @@ Item {
         root.requestFinished(false, message)
       } else if (method === "commit" || method === "revert") {
         root.actionPending = false
-        root.actionError = message
+        if (Model.previewOwnedElsewhere(envelope.error)) root.clear()
+        else root.actionError = message
       }
       return
     }
@@ -385,6 +402,7 @@ Item {
     } else if (method === "preview") {
       var transaction = envelope.result || ({})
       root.transactionId = String(transaction.id || root.transactionId || "")
+      root.ownedTransactionId = root.transactionId
       root.deadline = String(transaction.deadline || root.deadline || "")
       root.requestPending = false
       root.stage = "confirm"

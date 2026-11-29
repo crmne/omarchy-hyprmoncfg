@@ -1232,7 +1232,7 @@ test("display previews keep a shell-level confirmation across monitor rebuilds",
   assert.match(panel, /root\.previewCoordinator\.connected === true/)
   assert.match(panel, /!root\.previewCoordinator \|\| !root\.previewCoordinator\.connected/)
   assert.match(guard, /root\.stage = "applying"/)
-  assert.match(guard, /Model\.canConfirmPreview\(pending, root\.transactionId\)/)
+  assert.match(guard, /Model\.canConfirmPreview\(pending, root\.ownedTransactionId\)/)
   // The guard owns keys and lifecycle; its dialog is drawn by PreviewConfirmCard.
   const card = fs.readFileSync(path.join(__dirname, "..", "PreviewConfirmCard.qml"), "utf8")
   assert.match(guard, /PreviewConfirmCard \{\s+id: dialog/)
@@ -2571,4 +2571,70 @@ test('the display canvas labels per-display workspaces by slot and keeps IDs els
   const canvas = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'DisplayCanvas.qml'), 'utf8')
   assert.match(canvas, /root\.slotLabels && card\.chipsFit \? Model\.workspaceSlot\(modelData\)/)
   assert.match(canvas, /registerChip\(String\(modelData\), chip\)/)
+})
+
+// Issue #54: a TUI whose connection blips makes its preview reclaimable for a
+// moment. Once the TUI (or anyone else) holds it again, the guard must step
+// aside instead of offering a Keep the daemon will refuse.
+test("the guard drops an adopted preview once another client holds it again", () => {
+  const guard = previewGuard()
+  const preview = { transaction_id: "tui", deadline: new Date(Date.now() + 10000).toISOString(), profile_name: "Desk", reclaimable: true }
+  guard.receive({ type: "event", event: "status", data: { daemon: { preview } } })
+  assert.equal(guard.root.stage, "confirm")
+  guard.receive({ type: "event", event: "status", data: { daemon: { preview: { ...preview, reclaimable: false } } } })
+  assert.equal(guard.root.opened, false)
+  assert.equal(guard.root.transactionId, "")
+  assert.equal(guard.root.keep(), false)
+  assert.equal(guard.requests.filter(request => request.method === "commit").length, 0)
+})
+
+test("the guard keeps its own preview and an adopted one it is confirming", () => {
+  const guard = previewGuard()
+  const deadline = new Date(Date.now() + 10000).toISOString()
+  guard.root.startDraftPreview({ name: "Desk" }, 10)
+  guard.receive({ type: "response", id: guard.requests[0].id, result: { id: "ours", deadline } })
+  guard.receive({ type: "event", event: "status", data: { daemon: { preview: { transaction_id: "ours", deadline, reclaimable: false } } } })
+  assert.equal(guard.root.stage, "confirm")
+
+  const adopted = previewGuard()
+  const preview = { transaction_id: "orphan", deadline, reclaimable: true }
+  adopted.receive({ type: "event", event: "status", data: { daemon: { preview } } })
+  assert.equal(adopted.root.keep(), true)
+  // The commit itself reclaims the transaction for this connection.
+  adopted.receive({ type: "event", event: "status", data: { daemon: { preview: { ...preview, reclaimable: false } } } })
+  assert.equal(adopted.root.stage, "confirm")
+  // A failed save leaves the preview armed and now owned by this connection.
+  adopted.receive({ type: "response", id: adopted.requests[0].id, error: { message: "could not save profile" } })
+  adopted.receive({ type: "event", event: "status", data: { daemon: { preview: { ...preview, reclaimable: false } } } })
+  assert.equal(adopted.root.stage, "confirm")
+  assert.equal(adopted.root.actionError, "could not save profile")
+  assert.equal(adopted.root.revert(), true)
+})
+
+test("the guard steps aside when the daemon says another client holds the preview", () => {
+  const guard = previewGuard()
+  guard.root.syncPreview({ transaction_id: "tui", reclaimable: true })
+  assert.equal(guard.root.keep(), true)
+  guard.receive({ type: "response", id: guard.requests[0].id,
+    error: { code: "operation_failed", message: "interactive preview belongs to another client" } })
+  assert.equal(guard.root.opened, false)
+  assert.equal(guard.root.transactionId, "")
+})
+
+test("the panel drops an adopted preview once another client holds it again", () => {
+  const cleared = []
+  const root = { previewTransaction: "", ownedPreviewTransaction: "", previewPending: false, opened: true,
+    previewCoordinator: null, previewCoordinatorReady: () => false,
+    updatePreviewClock() {}, clearPreview(reload) { cleared.push(reload); root.previewTransaction = "" } }
+  const sync = panelFunction("syncDaemonPreview", root, { previewTimer: { start() {} }, previewRecoveryTimer: { running: false, start() {} } })
+  sync({ transaction_id: "tui", reclaimable: true })
+  assert.equal(root.previewTransaction, "tui")
+  sync({ transaction_id: "tui", reclaimable: false })
+  assert.equal(root.previewTransaction, "")
+  assert.deepEqual(cleared, [false])
+
+  root.ownedPreviewTransaction = "ours"
+  root.previewTransaction = "ours"
+  sync({ transaction_id: "ours", reclaimable: false })
+  assert.equal(root.previewTransaction, "ours")
 })
