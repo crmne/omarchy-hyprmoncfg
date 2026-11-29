@@ -296,6 +296,14 @@ git diff --check
 Run `ruby tests/workspace-picker.rb` for workspace-widget replacement and
 recovery, and `python3 tests/socket-reconnect.py` for daemon-disconnect recovery.
 
+On an Omarchy installation, `python3 tests/panel-open.py` opens the real panel
+in an isolated offscreen shell against a fake daemon and fails if the shell
+stops answering, as a layout loop makes it do. It covers two identical monitors,
+keyed by connector or sharing one key, and short screens where the compact body
+is within a scrollbar's width of fitting. It replaces hyprmoncfg, systemctl and
+the other probed commands with stand-ins, and never contacts the daemon,
+Hyprland or the running shell.
+
 On an Omarchy installation, also run `bash tests/baricon-geometry.sh` to compare
 the actual bar glyph and badge against the shell's stock icon rendering. It uses
 an isolated offscreen shell and a fake panel, without contacting the monitor
