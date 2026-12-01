@@ -1839,6 +1839,20 @@ function rotationMenuActions(output, autoSupported) {
   })
 }
 
+// The canvas's right-click menu: the display's own on/off action, then the
+// ROTATION choices. The last display left on cannot be turned off.
+function displayMenuActions(output, autoSupported, enabledCount) {
+  var known = !!output
+  var enabled = known && output.enabled !== false
+  var power = {
+    id: "power",
+    label: enabled ? Strings.t("action.turnOffDisplay", "Turn off display")
+      : Strings.t("action.turnOnDisplay", "Turn on display"),
+    enabled: known && (!enabled || Number(enabledCount || 0) > 1)
+  }
+  return [power].concat(rotationMenuActions(output, autoSupported))
+}
+
 // The detail beside ROTATION for a panel that turns with the device: its
 // upright rotation when not Normal, and whether turning is held.
 function rotationDetail(output, rotation) {
@@ -2193,6 +2207,7 @@ if (typeof module !== "undefined") {
     rotationFieldValue: rotationFieldValue,
     rotationEdit: rotationEdit,
     rotationMenuActions: rotationMenuActions,
+    displayMenuActions: displayMenuActions,
     rotationDetail: rotationDetail,
     rotationStatus: rotationStatus,
     transformKnown: transformKnown,
