@@ -218,9 +218,27 @@ ShellRoot {
     id: anchorWindow
     screen: root.target
     visible: true
-    implicitWidth: 40
+    implicitWidth: LAUNCH ? 1200 : 40
     implicitHeight: 30
     Item { id: anchor; width: 30; height: 30 }
+  }
+
+  // Where the open card hangs from, in the bar window's coordinates.
+  function cardAnchor() {
+    var surface = root.find(panel, "cardOrigin")
+    if (!surface || !surface.anchorItem) return "none"
+    return Math.round(surface.anchorScreenPos.x) + "," + Math.round(surface.anchorScreenPos.y)
+      + "+" + Math.round(surface.anchorW) + "x" + Math.round(surface.anchorH)
+  }
+  function find(item, name) {
+    if (!item) return null
+    if (item[name] !== undefined && item.hasOwnProperty && item.hasOwnProperty(name)) return item
+    var kids = item.data || item.children || []
+    for (var i = 0; i < kids.length; i++) {
+      var found = root.find(kids[i], name)
+      if (found) return found
+    }
+    return null
   }
 
   PanelUnderTest {
@@ -241,9 +259,19 @@ ShellRoot {
       console.log("BEAT " + root.beats + " connected=" + panel.backendConnected + " editor=" + panel.editorReady
         + " opened=" + panel.opened + " monitors=" + panel.monitorCount + " font=" + Style.fontBaseSize
         + " screen=" + (root.target ? root.target.name + ":" + root.target.width + "x" + root.target.height : "none")
-        + " expanded=" + panel.expanded + " compact=" + JSON.stringify(panel.compactLayout))
-      if (root.beats === 3) Style.fontBaseSize = FONT
-      if (root.beats === 5) { console.log("OPENING"); panel.open() }
+        + " expanded=" + panel.expanded + " compact=" + JSON.stringify(panel.compactLayout)
+        + " anchor=" + root.cardAnchor())
+      if (root.beats === 3) {
+        Style.fontBaseSize = FONT
+        // Something beside the icon changed width after the panel loaded.
+        if (LAUNCH) anchor.x = anchorWindow.width - anchor.width
+      }
+      if (root.beats === 5) {
+        console.log("OPENING")
+        // A right-click on the workspace picker, 200 px wide at x 20.
+        if (LAUNCH) panel.openWorkspacePage({ screen: root.target.name, x: 20, y: 2, width: 200, height: 26 })
+        else panel.open()
+      }
     }
   }
 }
@@ -299,7 +327,7 @@ class PanelOpenTest(unittest.TestCase):
         if shutil.which("quickshell") is None:
             raise unittest.SkipTest("quickshell is not installed")
 
-    def open_panel(self, monitors, screen, font=12, screen_height=None):
+    def open_panel(self, monitors, screen, font=12, screen_height=None, launch=False):
         status, editor = documents(monitors)
         with tempfile.TemporaryDirectory(prefix="qs-panel-open-") as directory:
             work = Path(directory)
@@ -314,7 +342,8 @@ class PanelOpenTest(unittest.TestCase):
             (config / "PanelUnderTest.qml").symlink_to(ROOT / "Panel.qml")
             offscreen_ui(SHELL.resolve() / "Ui", config / "Ui")
             (config / "Commons").symlink_to(SHELL.resolve() / "Commons")
-            (config / "shell.qml").write_text(SHELL_QML.replace("SCREEN", screen).replace("FONT", str(int(font))))
+            (config / "shell.qml").write_text(SHELL_QML.replace("SCREEN", screen).replace("FONT", str(int(font)))
+                                              .replace("LAUNCH", "true" if launch else "false"))
             for name, body in FAKE_TOOLS.items():
                 tool = tools / name
                 tool.write_text("#!/bin/sh\n" + body + "\n")
@@ -380,6 +409,7 @@ class PanelOpenTest(unittest.TestCase):
                 process.wait()
                 daemon.stop()
             self.assertEqual(verdict, "pass", "\n".join(log[-40:]) + "\nmethods: " + ", ".join(daemon.methods))
+            return log
 
     # On the reporter's 900 px tall DP-3 with 14 px text, the clamped compact
     # body sits within a scrollbar's width of fitting. Panel 2.14.1 spun
@@ -406,6 +436,19 @@ class PanelOpenTest(unittest.TestCase):
         laptop = [monitor("eDP-1", "BOE", "NE135", "", (1920, 1080, 60.0), 0, 0, 1.33, "boe|ne135",
                           focused=True)]
         self.open_panel(laptop, "eDP-1", 14, 912)
+
+
+    def test_workspace_page_hangs_from_the_picker_after_the_icon_moves(self):
+        # The picker sends where it was clicked, in the bar window's
+        # coordinates. The panel's icon moved after the panel loaded, as it
+        # does when a widget beside it changes width; the card must still
+        # hang from the picker, not from where the icon used to be.
+        laptop = [monitor("eDP-1", "BOE", "NE135", "", (1920, 1080, 60.0), 0, 0, 1.0, "boe|ne135",
+                          focused=True)]
+        log = self.open_panel(laptop, "eDP-1", launch=True)
+        beats = [line for line in log if "BEAT" in line and "opened=true" in line]
+        self.assertTrue(beats, "\n".join(log[-20:]))
+        self.assertIn(" anchor=20,2+200x26", beats[-1])
 
 
 if __name__ == "__main__":

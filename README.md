@@ -302,7 +302,9 @@ On an Omarchy installation, `python3 tests/panel-open.py` opens the real panel
 in an isolated offscreen shell against a fake daemon and fails if the shell
 stops answering, as a layout loop makes it do. It covers two identical monitors,
 keyed by connector or sharing one key, and short screens where the compact body
-is within a scrollbar's width of fitting. It replaces hyprmoncfg, systemctl and
+is within a scrollbar's width of fitting. It also opens the Workspaces page as
+the picker does after the panel's icon has moved along the bar, and checks the
+card still hangs from the picker. It replaces hyprmoncfg, systemctl and
 the other probed commands with stand-ins, and never contacts the daemon,
 Hyprland or the running shell.
 

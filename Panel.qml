@@ -2520,13 +2520,16 @@ Panel {
     }
   }
 
+  // The picker sends where it was clicked in the bar window's coordinates, so
+  // the card hangs from an item at that place in the bar window itself. It
+  // used to sit inside the icon, offset by the icon's position measured once
+  // at load; a widget beside the icon changing width later moved the card.
+  // KeyboardPanel tracks this item as it tracks any anchor.
   Item {
     id: workspaceLaunchAnchor
-    parent: root.anchorItem
+    parent: root.anchorItem && root.anchorItem.QsWindow.window ? root.anchorItem.QsWindow.window.contentItem : null
     readonly property var origin: root.workspaceLaunchOrigin || ({x:0,y:0,width:0,height:0})
-    readonly property var base: root.anchorItem && root.anchorItem.QsWindow.window
-      ? root.anchorItem.mapToItem(root.anchorItem.QsWindow.window.contentItem, 0, 0) : Qt.point(0,0)
-    x: origin.x - base.x; y: origin.y - base.y
+    x: origin.x; y: origin.y
     width: origin.width; height: origin.height
   }
   // Shift+h/j/k/l stay the TUI's 500px jump, so only Ctrl and Alt gain letters.
