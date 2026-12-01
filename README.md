@@ -6,11 +6,13 @@ https://github.com/user-attachments/assets/d3da78df-2280-481b-b38d-a48bb28dc2e6
 
 The film animates a rebuild of the panel that is checked against real captures, with sample displays. [Download it in full quality](https://github.com/crmne/omarchy-hyprmoncfg/releases/download/v2.7.0/hyprmoncfg-panel-film.mp4).
 
-![hyprmoncfg for Omarchy](preview.png)
+![The hyprmoncfg panel open on Layout under the Omarchy bar, with three fictional displays](preview.png)
 
 Version 2.8 lets you hide the bar icon and open the editor from your own menu, and keeps the panel expanded while you preview a layout. The panel draws your displays as screens on a stage, sizes itself to what it shows, and gives every setting a control that fits it. The companion TUI shares the same design, placement rules and display terminology, with native keyboard-first controls. See the [release notes](design/releases/2.8.0.md) for highlights.
 
-Screenshots show the actual panel with synthetic display/profile data in an isolated capture host, not a live hardware test. The preview above is one of those renders, the expanded Layout page, shown large over Omarchy's ristretto wallpaper (`tools/render-preview-card.py`).
+Screenshots show the actual panel with synthetic display/profile data in an isolated capture host, not a live hardware test. The preview above and the pages below are rendered by `tools/render-preview.py`: the real bar widget and panel in Omarchy's ethereal theme, fed by a fake hyprmoncfg daemon serving fictional displays and profiles.
+
+![The Workspaces and Profiles pages, with fictional displays and saved profiles](preview-pages.png)
 
 <details>
 <summary>See the expanded editor</summary>
