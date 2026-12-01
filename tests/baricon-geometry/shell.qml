@@ -60,14 +60,20 @@ ShellRoot {
     var smaller = glyphBounds(smallerFontSample, smallerFontSample)
     check(Math.abs(smaller.width - expected.width) > 0.05,
       "measurement failed to detect a smaller glyph font")
-    var size = Style.bar.iconSize
+    // Compare with the stock icon as drawn, not Style.bar.iconSize: the
+    // stock glyph's ink can be a fraction larger than the nominal size.
+    var size = Math.max(expected.width, expected.height)
     check(Math.abs(Math.max(actual.width, actual.height) - size) < 0.05,
       "monitor size differs from the stock icon")
     check(Math.abs(actual.width - expected.width) < 0.05 && Math.abs(actual.height - expected.height) < 0.05,
       "monitor glyph proportions differ from stock")
-    check(Math.abs(actual.x + actual.width / 2 - button.width / 2) < 0.05
-      && Math.abs(actual.y + actual.height / 2 - button.height / 2) < 0.05,
-      "monitor is no longer optically centered")
+    // Centred where the stock icon is centred in its own button: Omarchy's
+    // BarIconButton places the glyph, so match it rather than the box middle.
+    check(Math.abs((actual.x + actual.width / 2 - button.width / 2)
+        - (expected.x + expected.width / 2 - reference.width / 2)) < 0.05
+      && Math.abs((actual.y + actual.height / 2 - button.height / 2)
+        - (expected.y + expected.height / 2 - reference.height / 2)) < 0.05,
+      "monitor is no longer centred like the stock icon")
     check(widget.implicitWidth === reference.implicitWidth, "slot width changed")
     check(widget.implicitHeight === reference.implicitHeight, "slot height changed")
     var headerActual = glyphBounds(headerSample, headerSample)
