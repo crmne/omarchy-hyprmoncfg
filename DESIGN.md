@@ -568,15 +568,16 @@ alignment with the companion backend fix. Unknown daemon builds do not satisfy
 release-version checks; an installed release offers a restart when the daemon
 reports a nonempty unknown version, with a reminder to check the service path.
 
-Official package, 2026-12-06: install, update and switch all add the plenty
-repository at pkgs.plenty.is with its pinned key and install its signed
-`hyprmoncfg` with fixed, interactive pacman commands (no downloaded script),
-replacing any AUR build. The compact
-action list offers Switch to the official package for `hyprmoncfg-bin`,
-`hyprmoncfg-git` and a locally built `hyprmoncfg`, never for the plenty package
-(a signed `hyprmoncfg` that the plenty repository lists), when no editor draft,
-preview, installation, or service operation is pending. Pointer and keyboard
-activation share the interactive terminal. The switch is verified before daemon
-restart; profiles are preserved. The action disappears after the switch, with
-no persistent preference. There is no backend or IPC change. (Replaces the
-2026-10-19 migration to `hyprmoncfg-bin`.)
+Package migration, 2026-10-19: fresh installs use the prebuilt `hyprmoncfg-bin`.
+The compact action list offers Switch to prebuilt package only for the installed
+`hyprmoncfg` source package, when no editor draft, preview, installation, or
+service operation is pending. Pointer and keyboard activation share the existing
+interactive terminal installer. Package replacement is verified before daemon
+restart; profiles are preserved. The action disappears after migration, with no
+persistent preference. Updates preserve `hyprmoncfg-git` and no migration is
+offered for development or unmanaged builds. There is no backend or IPC change.
+The signed `hyprmoncfg` from the plenty repository at pkgs.plenty.is shares the
+source package's name but is prebuilt, so the probe marks it (signed, and listed
+by the plenty repository) and the switch is not offered for it (2026-12-06).
+Updates keep using `yay -S --needed hyprmoncfg`, which installs from that
+repository when it is configured.

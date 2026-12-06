@@ -13,9 +13,9 @@ function noUsableSignal() {
   return Strings.t("status.noUsableSignal", "No usable signal")
 }
 
-// The probe's output is a closed set of words: never interpolate it into a
-// command. "plenty" marks a signed hyprmoncfg from the plenty repository at
-// pkgs.plenty.is, the official package.
+// Package names are a closed set: never interpolate probe output into a command.
+// "plenty" marks the signed hyprmoncfg from the plenty repository at
+// pkgs.plenty.is: prebuilt, though it shares the AUR source package's name.
 function installedPackage(output) {
   var names = String(output || "").trim().split(/\s+/)
   if (names.indexOf("hyprmoncfg-git") >= 0) return "hyprmoncfg-git"
@@ -32,36 +32,14 @@ function packageProbeCommand() {
     + "pacman -Sl plenty 2>/dev/null | grep -q '^plenty hyprmoncfg ' && echo plenty; true"
 }
 
-// The plenty repository at pkgs.plenty.is and the fingerprint of the key that
-// signs it. Only that key is trusted, whatever the key file holds.
-var plentyServer = "https://pkgs.plenty.is/arch/$arch"
-var plentyKeyUrl = "https://pkgs.plenty.is/arch/plenty.asc"
-var plentyKeyFingerprint = "B0B95BF2B3E883399AD408210F7B5D50F63E25E8"
-
-// Installs, updates or switches to the official package with fixed pacman
-// commands, no downloaded script: add the plenty repository and its pinned
-// key, refresh only that repository (Omarchy upgrades the rest through
-// omarchy update), then install plenty's hyprmoncfg. pacman stays
-// interactive, so the person confirms the install and the removal of an AUR
-// build. Success means the plenty package is now the one installed; only then
-// does the daemon restart and the TUI open.
-function installCommand() {
-  var section = "[plenty]\\nSigLevel = Required\\nServer = " + plentyServer + "\\n"
-  // pipefail: a failed key download must stop here, not reach pacman-key's
-  // exit status.
-  var packageCommand = "set -o pipefail; conf=$(mktemp) && "
-    + "{ grep -qxF '[plenty]' /etc/pacman.conf || printf '\\n" + section + "' | sudo tee -a /etc/pacman.conf >/dev/null; } && "
-    + "curl -fsSL " + plentyKeyUrl + " | sudo pacman-key --add - && "
-    + "sudo pacman-key --lsign-key " + plentyKeyFingerprint + " && "
-    + "pacman-conf | awk '/^\\[/ { keep = ($0 == \"[options]\") } keep' > \"$conf\" && "
-    + "printf '" + section + "' >> \"$conf\" && "
-    + "sudo pacman -Sy --config \"$conf\" && rm -f \"$conf\" && "
-    + "sudo pacman -S plenty/hyprmoncfg && "
-    + "[[ \"$(" + packageProbeCommand() + ")\" == *plenty* ]] && ! pacman -Q hyprmoncfg-bin >/dev/null 2>&1 && ! pacman -Q hyprmoncfg-git >/dev/null 2>&1"
+function installCommand(switchToBinary) {
+  var packageCommand = switchToBinary === true
+    ? "if pacman -Q hyprmoncfg >/dev/null 2>&1 && ! pacman -Q hyprmoncfg-git >/dev/null 2>&1; then yay -S --needed --cleanafter hyprmoncfg-bin && pacman -Q hyprmoncfg-bin >/dev/null 2>&1; else printf '%s\\n' 'The source package is no longer installed. Reopen the panel to refresh.'; false; fi"
+    : "if pacman -Q hyprmoncfg-bin >/dev/null 2>&1; then yay -S --needed --cleanafter hyprmoncfg-bin; elif pacman -Q hyprmoncfg >/dev/null 2>&1; then yay -S --needed --cleanafter hyprmoncfg; elif pacman -Q hyprmoncfg-git >/dev/null 2>&1; then yay -S --needed --cleanafter hyprmoncfg-git; else omarchy pkg aur add hyprmoncfg-bin; fi"
   return "rm -f \"$XDG_RUNTIME_DIR/hyprmoncfg-panel-install.failed\" \"$XDG_RUNTIME_DIR/hyprmoncfg-panel-install.complete\"; status=0; " + packageCommand + " && systemctl --user enable hyprmoncfgd.service && systemctl --user restart hyprmoncfgd.service && setsid -f gtk-launch hyprmoncfg-omarchy >/dev/null 2>&1 || status=$?; if (( status == 0 )); then : > \"$XDG_RUNTIME_DIR/hyprmoncfg-panel-install.complete\"; else printf '%s\\n' \"$status\" > \"$XDG_RUNTIME_DIR/hyprmoncfg-panel-install.failed\"; fi; (exit \"$status\")"
 }
 
-function installProcessArgs() {
+function installProcessArgs(switchToBinary) {
   return [
     "omarchy",
     "launch",
@@ -69,7 +47,7 @@ function installProcessArgs() {
     "terminal",
     "with",
     "presentation",
-    installCommand()
+    installCommand(switchToBinary)
   ]
 }
 
