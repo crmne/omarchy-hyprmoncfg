@@ -198,29 +198,24 @@ The catalogs are `i18n/<code>.json`, with `i18n/en.json` as the source. Text tha
 omarchy plugin add https://github.com/crmne/omarchy-hyprmoncfg.git --enable
 ```
 
-If hyprmoncfg is missing, open the panel and choose **Install hyprmoncfg**. The panel closes before Omarchy opens its presented terminal, so the terminal can receive keyboard input at the password prompt. Installation monitoring continues while the panel is closed. The terminal runs:
+If hyprmoncfg is missing, open the panel and choose **Install hyprmoncfg**. The panel closes before Omarchy opens its presented terminal, so the terminal can receive keyboard input at the password prompt. Installation monitoring continues while the panel is closed. The terminal adds the signed plenty repository at [pkgs.plenty.is](https://pkgs.plenty.is) to pacman, trusting only its key's pinned fingerprint, refreshes just that repository, and installs `hyprmoncfg` from it:
 
 ```sh
-if pacman -Q hyprmoncfg-bin >/dev/null 2>&1; then
-  yay -S --needed --cleanafter hyprmoncfg-bin
-elif pacman -Q hyprmoncfg >/dev/null 2>&1; then
-  yay -S --needed --cleanafter hyprmoncfg
-elif pacman -Q hyprmoncfg-git >/dev/null 2>&1; then
-  yay -S --needed --cleanafter hyprmoncfg-git
-else
-  omarchy pkg aur add hyprmoncfg-bin
-fi
+grep -qxF '[plenty]' /etc/pacman.conf || printf '\n[plenty]\nSigLevel = Required\nServer = https://pkgs.plenty.is/arch/$arch\n' | sudo tee -a /etc/pacman.conf >/dev/null
+curl -fsSL https://pkgs.plenty.is/arch/plenty.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key B0B95BF2B3E883399AD408210F7B5D50F63E25E8
+sudo pacman -Sy --config <a copy of pacman.conf with only the plenty repository>
+sudo pacman -S plenty/hyprmoncfg
 systemctl --user enable hyprmoncfgd.service
 systemctl --user restart hyprmoncfgd.service
 setsid -f gtk-launch hyprmoncfg-omarchy >/dev/null 2>&1
 ```
 
-A fresh install takes `hyprmoncfg-bin`, the ready-made build; a machine that already has one of these packages keeps it and upgrades it directly through `yay` (`hyprmoncfg` builds from source, as the AUR asks of packages under the plain name). Upgrades keep `yay` interactive so the user can review AUR changes. Both commands run in Omarchy's presented terminal, never invisibly inside `omarchy-shell`. After a successful install or upgrade it explicitly restarts the daemon, so an already-running service immediately uses the new binary, then opens hyprmoncfg through its hidden Omarchy desktop launcher. That launcher ships with the main package and carries Omarchy's standard `TUI.float` window identity, so the editor opens centered at the normal floating size without putting Omarchy-specific window logic in the panel. Saving a profile updates the panel immediately over IPC.
+That is the official, prebuilt package, which then updates with `omarchy update`. It replaces an AUR build (`hyprmoncfg-bin`, `hyprmoncfg-git`, or `hyprmoncfg` built from source) if there is one; pacman asks before it installs and before it removes the AUR package. No downloaded script runs. The command runs in Omarchy's presented terminal, never invisibly inside `omarchy-shell`. Only once the plenty package is the one installed does it restart the daemon, so an already-running service immediately uses the new binary, and open hyprmoncfg through its hidden Omarchy desktop launcher. That launcher ships with the main package and carries Omarchy's standard `TUI.float` window identity, so the editor opens centered at the normal floating size without putting Omarchy-specific window logic in the panel. Saving a profile updates the panel immediately over IPC.
 
-Users of the source package can choose **Switch to prebuilt package** in the
-compact panel. It opens the same interactive terminal to install
-`hyprmoncfg-bin`; accept the package manager's replacement prompt. Profiles stay
-in place. Only a verified replacement restarts the daemon and opens the TUI;
+Anyone on another hyprmoncfg package can choose **Switch to the official package** in the
+compact panel. It opens the same terminal and runs the same commands. Profiles stay
+in place. Only a verified switch restarts the daemon and opens the TUI;
 canceling or failing leaves the action available. The row disappears after the
 switch and is hidden during unsaved edits, previews, or other service work.
 Development-package (`hyprmoncfg-git`) and unmanaged installations are not offered

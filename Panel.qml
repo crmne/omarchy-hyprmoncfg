@@ -25,7 +25,6 @@ Panel {
   property bool installed: false
   property string installedVersion: ""
   property string installedPackage: ""
-  property bool installingBinary: false
   property bool compatible: false
   property bool checkingInstallation: true
   property bool installationStateKnown: false
@@ -377,7 +376,9 @@ Panel {
   readonly property bool daemonOutdated: root.backendConnected
     && root.documentReady
     && Model.daemonNeedsRestart(root.installedVersion, root.document ? root.document.version : "")
-  readonly property bool canSwitchToBinary: root.installedPackage === "hyprmoncfg"
+  // Any hyprmoncfg that isn't the signed package from pkgs.plenty.is: the AUR's
+  // hyprmoncfg-bin, hyprmoncfg-git or a locally built hyprmoncfg.
+  readonly property bool canSwitchToOfficial: root.installedPackage !== "" && root.installedPackage !== "plenty"
     && !root.installing && !root.serviceActionPending && !root.draftDirty
     && !root.editPending && !root.editorPreviewBlocked && !root.daemonPreview
   // Every actionable row in one list, so their cursor positions cannot drift
@@ -399,12 +400,12 @@ Panel {
         subtitle: root.runningVersion === "" ? Strings.t("daemon.unknownBuild", "Unknown daemon build; check service")
           : Strings.t("daemon.versionMismatch", "Running %1, installed %2", root.runningVersion, root.installedRelease)
       })
-    if (root.canSwitchToBinary)
+    if (root.canSwitchToOfficial)
       rows.push({
-        id: "switch-to-binary",
+        id: "switch-to-official",
         icon: "󰏗",
-        title: Strings.t("daemon.switchPackage", "Switch to prebuilt package"),
-        subtitle: Strings.t("daemon.switchPackageHint", "Faster updates, no compilation")
+        title: Strings.t("daemon.switchOfficial", "Switch to the official package"),
+        subtitle: Strings.t("daemon.switchOfficialHint", "Prebuilt, signed, updates with Omarchy")
       })
     return rows
   }
@@ -722,18 +723,17 @@ Panel {
     enabledProcess.running = true
   }
 
-  function switchToBinary() {
-    if (!root.canSwitchToBinary) return
-    root.install(true)
+  function switchToOfficial() {
+    if (!root.canSwitchToOfficial) return
+    root.install()
   }
 
-  function install(switchToBinary) {
+  function install() {
     if (root.installing) return
     if (root.runtimeDir === "") {
       root.lastError = Strings.t("error.runtimeDir", "Could not find the user runtime directory.")
       return
     }
-    root.installingBinary = switchToBinary === true
     root.installing = true
     root.lastError = ""
     installPreparationProcess.command = ["rm", "-f", root.installFailurePath, root.installCompletePath]
@@ -2026,7 +2026,7 @@ Panel {
 
   function activateRow(id) {
     if (id === "restart-service") root.restartService()
-    else if (id === "switch-to-binary") root.switchToBinary()
+    else if (id === "switch-to-official") root.switchToOfficial()
   }
 
   Component.onCompleted: {
@@ -2131,7 +2131,7 @@ Panel {
 
   Process {
     id: packageProcess
-    command: ["sh", "-c", "pacman -Qq hyprmoncfg hyprmoncfg-bin hyprmoncfg-git 2>/dev/null"]
+    command: ["sh", "-c", Model.packageProbeCommand()]
     stdout: StdioCollector { id: packageOutput; waitForEnd: true }
     // pacman returns nonzero for absent names even when another one is installed.
     onExited: root.installedPackage = Model.installedPackage(packageOutput.text)
@@ -2236,7 +2236,7 @@ Panel {
         root.lastError = Strings.t("install.prepareFailed", "Could not prepare the hyprmoncfg update.")
         return
       }
-      installerProcess.command = Model.installProcessArgs(root.installingBinary)
+      installerProcess.command = Model.installProcessArgs()
       // Release the overlay's keyboard focus before presenting a sudo prompt.
       root.close()
       Qt.callLater(function() { installerProcess.startDetached() })

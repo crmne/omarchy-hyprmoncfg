@@ -462,16 +462,13 @@ test("a failed confirmation remains actionable and shows the backend error", () 
   assert.equal(guard.requests[1].method, "revert")
 })
 
-test("installation and upgrades use a presented AUR flow, restart the daemon, and open a centered TUI", () => {
-  assert.deepEqual(Model.installProcessArgs(), [
-    "omarchy",
-    "launch",
-    "floating",
-    "terminal",
-    "with",
-    "presentation",
-    "rm -f \"$XDG_RUNTIME_DIR/hyprmoncfg-panel-install.failed\" \"$XDG_RUNTIME_DIR/hyprmoncfg-panel-install.complete\"; status=0; if pacman -Q hyprmoncfg-bin >/dev/null 2>&1; then yay -S --needed --cleanafter hyprmoncfg-bin; elif pacman -Q hyprmoncfg >/dev/null 2>&1; then yay -S --needed --cleanafter hyprmoncfg; elif pacman -Q hyprmoncfg-git >/dev/null 2>&1; then yay -S --needed --cleanafter hyprmoncfg-git; else omarchy pkg aur add hyprmoncfg-bin; fi && systemctl --user enable hyprmoncfgd.service && systemctl --user restart hyprmoncfgd.service && setsid -f gtk-launch hyprmoncfg-omarchy >/dev/null 2>&1 || status=$?; if (( status == 0 )); then : > \"$XDG_RUNTIME_DIR/hyprmoncfg-panel-install.complete\"; else printf '%s\\n' \"$status\" > \"$XDG_RUNTIME_DIR/hyprmoncfg-panel-install.failed\"; fi; (exit \"$status\")"
-  ])
+test("installation and upgrades install plenty's package in a presented terminal, restart the daemon, and open a centered TUI", () => {
+  const args = Model.installProcessArgs()
+  assert.deepEqual(args.slice(0, 6), ["omarchy", "launch", "floating", "terminal", "with", "presentation"])
+  assert.equal(args.length, 7)
+  assert.equal(args[6], Model.installCommand())
+  assert.match(args[6], /sudo pacman -S plenty\/hyprmoncfg/)
+  assert.match(args[6], /systemctl --user enable hyprmoncfgd\.service && systemctl --user restart hyprmoncfgd\.service && setsid -f gtk-launch hyprmoncfg-omarchy/)
   assert.doesNotMatch(Model.installCommand(), /--noconfirm/)
 })
 
