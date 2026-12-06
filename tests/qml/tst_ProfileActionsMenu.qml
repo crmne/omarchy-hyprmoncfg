@@ -107,6 +107,17 @@ Rectangle {
       compare(menu.opened, true)
     }
 
+    function test_start_index_takes_the_cursor_before_the_checked_row() {
+      menu.startIndex = 0
+      menu.actions = [{ id: "power", label: "Turn off display" },
+        { id: "0", label: "Normal" }, { id: "1", label: "90°", checked: true }]
+      menu.openAt(stage, 10, 10)
+      compare(menu.currentIndex, 0)
+      menu.startIndex = -1
+      menu.openAt(stage, 10, 10)
+      compare(menu.currentIndex, 2)
+    }
+
     function test_overflow_button_aligns_menu_to_button_edge() {
       menu.openAt(anchor)
       compare(menu.menuX + menu.menuWidth, anchor.x + anchor.width)

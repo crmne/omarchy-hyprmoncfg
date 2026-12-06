@@ -264,8 +264,8 @@ Closing the gaps with Omarchy's built-in Display panel, 2026-11-01:
 
 | State | Presentation | Action |
 | --- | --- | --- |
-| Enabled and usable | Spatial canvas card | Select, arrange, inspect, identify |
-| Connected but off | Visible card in an Off displays strip/list | Select, Enable… |
+| Enabled and usable | Spatial canvas card | Select, arrange, inspect, identify, turn off |
+| Connected but off | Visible card in an Off displays strip/list | Select, turn on, Enable… |
 | Enabled without usable mode | No usable signal plus recovery status | Inspect, retry, choose a supported mode |
 | Mirrored | Card/chip labeled Mirrors… near its source | Select, inspect, stop mirroring |
 | Saved but disconnected | Not connected in profile preview | Inspect; no pretend Enable action |
@@ -274,6 +274,10 @@ In a clean live view, Enable can start a focused backend-validated preview. With
 an existing dirty draft, it adds to that draft and clearly marks the pending change.
 Do not silently apply unrelated edits when someone enables a display. Keep an
 existing usable screen on, and report if the requested output remains modeless.
+The canvas context menu carries Turn off display / Turn on display beside the
+rotation choices, on a canvas card and on an Off strip chip. On a clean draft it
+applies and saves the profile in use through the usual Keep/Revert preview; a
+draft with other edits only gains the change.
 
 Provide Identify all and identify selected through one persistent overlay service.
 Use connector identity, never arbitrary display numbers. Canvas and Identify share
