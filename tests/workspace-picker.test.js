@@ -73,3 +73,18 @@ test('workspace targets preserve numeric IDs and never accept dispatch fragments
   assert.equal(picker.focusRequest(12,false),'workspace 12')
   for (const value of ['1; exec bad','1,2','1 2','-1','0',2147483648]) assert.equal(picker.focusRequest(value,true),'')
 })
+
+test("the Workspaces anchor joins the bar window only when the picker opens the page", () => {
+  // crmne/omarchy-hyprmoncfg#58: a parent bound to the bar window re-parented
+  // the anchor while the shell attached a rebuilt window to its items, so the
+  // window was counted twice and outlived its free. The shell crashed when a
+  // monitor came back.
+  const panel = require("fs").readFileSync(require("path").join(__dirname, "..", "Panel.qml"), "utf8")
+  const anchor = panel.match(/id: workspaceLaunchAnchor\n\s*parent: ([^\n]+)/)
+  assert.ok(anchor, "workspaceLaunchAnchor sets its parent")
+  assert.equal(anchor[1], "root.workspaceLaunchOrigin ? root.workspaceLaunchContent : null")
+  const open = panel.match(/function openWorkspacePage\(origin\) \{[\s\S]*?\n  \}/)[0]
+  assert.match(open, /root\.workspaceLaunchContent = barWindow \? barWindow\.contentItem : null/)
+  const bindings = panel.split("\n").filter(line => /QsWindow\.window/.test(line) && /^\s*\w[\w.]*:\s/.test(line))
+  assert.deepEqual(bindings.filter(line => /parent:/.test(line)), [])
+})

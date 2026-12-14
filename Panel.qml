@@ -19,6 +19,8 @@ Panel {
 
   property var anchorItem: null
   property var workspaceLaunchOrigin: null
+  // The bar window's content item, taken when the picker opens the page.
+  property Item workspaceLaunchContent: null
   property var hostWidget: null
   readonly property var barIdentity: hostWidget || root
 
@@ -591,7 +593,9 @@ Panel {
   }
   function openWorkspacePage(origin) {
     if (!panel.screen || panel.screen.name !== origin.screen) return
-    root.workspaceLaunchOrigin = origin.width !== undefined ? origin : null
+    var barWindow = root.anchorItem ? root.anchorItem.QsWindow.window : null
+    root.workspaceLaunchContent = barWindow ? barWindow.contentItem : null
+    root.workspaceLaunchOrigin = origin.width !== undefined && root.workspaceLaunchContent ? origin : null
     root.workspaceOnly = true
     root.expanded = !root.workspaceSetupRequired
     root.activePage = "workspaces"
@@ -2525,9 +2529,15 @@ Panel {
   // used to sit inside the icon, offset by the icon's position measured once
   // at load; a widget beside the icon changing width later moved the card.
   // KeyboardPanel tracks this item as it tracks any anchor.
+  //
+  // It joins the bar window only when the picker opens the page, never from a
+  // binding on the window: the shell attaches a rebuilt bar window to its
+  // items, and an item that joined it during that pass was counted in it
+  // twice, kept the window once it was freed, and crashed the shell on a
+  // monitor's return (crmne/omarchy-hyprmoncfg#58).
   Item {
     id: workspaceLaunchAnchor
-    parent: root.anchorItem && root.anchorItem.QsWindow.window ? root.anchorItem.QsWindow.window.contentItem : null
+    parent: root.workspaceLaunchOrigin ? root.workspaceLaunchContent : null
     readonly property var origin: root.workspaceLaunchOrigin || ({x:0,y:0,width:0,height:0})
     x: origin.x; y: origin.y
     width: origin.width; height: origin.height
