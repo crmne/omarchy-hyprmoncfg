@@ -20,6 +20,8 @@
   "action.resuming": "Resuming…",
   "action.resumingMatching": "Resuming automatic matching…",
   "action.revert": "Revert",
+  "action.turnOffDisplay": "Turn off display",
+  "action.turnOnDisplay": "Turn on display",
   "action.useProfile": "Use this profile",
   "auto.noteMatches": "Matches your connected displays to your saved profiles",
   "auto.notePreview": "Turning this off previews %1 and keeps it if you confirm",
