@@ -10,6 +10,7 @@
 // HYPRMONCFG_PREVIEW_SHOTS lists the shots, each "<kind>:<page>":
 //   desktop:layout  the desktop, and separately the panel's card, expanded
 //                   on that page
+//   compact:layout  the compact panel alone
 //   card:profiles   the panel's card alone, expanded on that page
 import QtQuick
 import Quickshell
@@ -193,7 +194,7 @@ ShellRoot {
     if (shot >= shots.length) { if (panel) panel.close(); Qt.quit(); return }
     var page = String(shots[shot]).split(":")[1]
     if (!panel.opened) widget.togglePanel()
-    panel.expanded = true
+    panel.expanded = !String(shots[shot]).startsWith("compact:")
     panel.activePage = page
     settle.start()
   }
@@ -209,8 +210,8 @@ ShellRoot {
     if (++waits > 40) { console.log("HYPRMONCFG-PREVIEW-TIMEOUT " + shots[shot] + " " + size); Qt.quit(); return }
     if (!ready || size !== lastSize) { lastSize = size; settle.start(); return }
     if (panel.lastError) console.log("HYPRMONCFG-PREVIEW-ERROR " + panel.lastError)
-    if (kind === "card") {
-      shell.grab(card, "card-" + page, shell.nextShot)
+    if (kind === "card" || kind === "compact") {
+      shell.grab(card, kind + "-" + page, shell.nextShot)
       return
     }
     // The desktop and the card are separate windows: grab both and log

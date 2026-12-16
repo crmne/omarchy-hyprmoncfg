@@ -4,7 +4,7 @@
 tools/preview/shell.qml puts the plugin's bar widget on a made-up desktop (a
 stock theme's wallpaper under a stand-in for the Omarchy bar) and opens its
 panel, expanded, as a click on the icon does. The panel talks to a fake
-hyprmoncfg daemon served here on a private socket, with three fictional
+hyprmoncfg daemon served here on a private socket, with two fictional
 displays and four saved profiles. It never reaches hyprmoncfgd, Hyprland's
 IPC or this computer's monitors: the runtime directory is private, and the
 commands the panel probes (hyprmoncfg, systemctl, pacman, hyprctl, omarchy,
@@ -23,7 +23,9 @@ few seconds, and neither it nor the panel takes the keyboard.
                        bar and the canvas sit in that band, below a title.
     preview-pages.png  the Workspaces and Profiles pages side by side.
 
-    tools/render-preview.py [--only hero|pages]... [--keep DIR]
+    screenshots/       individual panel captures, including compact and light.
+
+    tools/render-preview.py [--only hero|pages|screenshots]... [--keep DIR]
 """
 
 import argparse
@@ -46,7 +48,7 @@ OMARCHY = Path(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy"))
 SHELL = OMARCHY / "shell"
 THEMES = OMARCHY / "themes"
 
-THEME, WALLPAPER = "ethereal", "1-cosmic.webp"
+THEME, WALLPAPER = "matte-black", "0-ship-at-sea.jpg"
 SCALE = 2
 TITLE = "hyprmoncfg"
 TAGLINE = "Arrange your displays on a canvas, and the right layout comes back on every hotplug."
@@ -58,8 +60,7 @@ panel_open = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(panel_open)
 
 
-# ---- A fictional desk: a 32" monitor, the laptop under it and a 27" beside
-# it. Its shape keeps the canvas inside the marketplace card's band.
+# Keep the 16" laptop to the right of the 32" 4K monitor, bottom edges aligned.
 
 def display(name, make, model, serial, mode, x, y, scale, physical, internal=False, transform=0,
             focused=False, modes=(), scales=(1, 1.25, 1.5, 1.6, 2)):
@@ -74,13 +75,11 @@ def display(name, make, model, serial, mode, x, y, scale, physical, internal=Fal
     }
 
 
-LAPTOP = display("eDP-1", "Kite", "K4", "K4-20417", (2880, 1800, 120.0), 320, 1440, 1.5,
-                 (300, 190), internal=True, modes=[(2880, 1800, 60.0), (1920, 1200, 60.0)])
+LAPTOP = display("eDP-1", "Kite", "K4", "K4-20417", (2560, 1600, 120.0), 2560, 640, 2,
+                 (345, 215), internal=True, modes=[(2560, 1600, 60.0), (1920, 1200, 60.0)])
 STUDIO = display("DP-3", "Aster", "Studio 32U", "AS32U-7731", (3840, 2160, 144.0), 0, 0, 1.5,
                  (710, 400), focused=True, modes=[(3840, 2160, 120.0), (3840, 2160, 60.0), (2560, 1440, 144.0)])
-SIDE = display("HDMI-A-2", "Kestrel", "K27 QHD", "K27Q-0093", (2560, 1440, 100.0), 2560, 144, 1.25,
-               (600, 340), modes=[(2560, 1440, 60.0), (1920, 1080, 60.0)])
-DESK = [STUDIO, LAPTOP, SIDE]
+DESK = [STUDIO, LAPTOP]
 
 
 def fmt_mode(mode):
@@ -121,7 +120,7 @@ def profile(name, outputs, order, updated, exec_=""):
     return {
         "name": name, "created_at": "2026-09-14T09:00:00Z", "updated_at": updated,
         "outputs": outputs, "exec": exec_,
-        "workspaces": {"enabled": True, "strategy": "sequential", "max_workspaces": 9, "group_size": 3,
+        "workspaces": {"enabled": True, "strategy": "sequential", "max_workspaces": len(order) * 3, "group_size": 3,
                        "monitor_order": [item["key"] for item in order], "rules": rules},
     }
 
@@ -130,14 +129,14 @@ def documents():
     """Status and editor_state results shaped like hyprmoncfg 1.30's."""
     desk = profile("Desk", [output(item) for item in DESK], DESK, "2026-11-28T18:40:00Z",
                    exec_="notify-send 'Desk layout ready'")
-    laptop = profile("Laptop only", [output(LAPTOP, x=0, y=0)] + [output(item, enabled=False) for item in (STUDIO, SIDE)],
+    laptop = profile("Laptop only", [output(LAPTOP, x=0, y=0), output(STUDIO, enabled=False)],
                      [LAPTOP], "2026-11-20T08:15:00Z")
-    stream = profile("Streaming", [output(STUDIO, x=0, y=0, scale=1.25), output(LAPTOP, enabled=False),
-                                   output(SIDE, x=3072, y=0)], [STUDIO, SIDE], "2026-10-30T21:05:00Z")
+    monitor = profile("Monitor only", [output(STUDIO), output(LAPTOP, enabled=False)],
+                     [STUDIO], "2026-10-30T21:05:00Z")
     projector = display("HDMI-A-1", "Vireo", "VP-4K Projector", "VP4K-1182", (3840, 2160, 60.0), 1440, 0, 2, (0, 0))
     meeting = profile("Meeting room", [output(LAPTOP, x=0, y=0), output(projector, x=0, y=-1080)],
                       [LAPTOP, projector], "2026-10-02T13:30:00Z")
-    profiles = [desk, laptop, stream, meeting]
+    profiles = [desk, laptop, monitor, meeting]
 
     summaries, displays = [], []
     for item in DESK:
@@ -148,7 +147,7 @@ def documents():
         displays.append({
             "key": item["key"], "focused": item["focused"], "internal": item["internal"], "dpms": True,
             "physical_width": item["physical"][0], "physical_height": item["physical"][1],
-            "workspace": "1" if item is STUDIO else ("4" if item is LAPTOP else "7"),
+            "workspace": "1" if item is STUDIO else "4",
             "available_modes": [fmt_mode(mode) for mode in item["modes"]],
             "scale_options": item["scales"], "rotation_auto_supported": False,
         })
@@ -170,7 +169,7 @@ def documents():
         "monitor_set_hash": "fixture", "schema_version": 1, "version": "1.30.0",
         "daemon": {"running": True, "rename_supported": True},
         "active_profile": {"name": "Desk"}, "recommended_profile": {"name": "Desk", "score": 100},
-        "profiles": [summary(desk, 100, True), summary(laptop, 72), summary(stream, 64), summary(meeting, 31)],
+        "profiles": [summary(desk, 100, True), summary(laptop, 72), summary(monitor, 64), summary(meeting, 31)],
         "monitors": summaries, "workspace_plan": plan,
         "per_display_workspaces": {"block_size": 10, "slots": 10, "delegate": "omarchy", "blocks": []},
         "rotation": {"calibration_supported": False, "sensor_upright": 0, "available": False,
@@ -254,10 +253,10 @@ def quiet_ui(source, target):
     path.write_text(text)
 
 
-def run(work, shots, wallpaper=None):
+def run(work, shots, wallpaper=None, theme=THEME):
     """Runs the harness once; returns its output directory and geometries."""
-    home = fake_home(work, THEME)
-    cfg = Path(tempfile.mkdtemp(prefix=f"cfg-{THEME}.", dir=work))
+    home = fake_home(work, theme)
+    cfg = Path(tempfile.mkdtemp(prefix=f"cfg-{theme}.", dir=work))
     runtime, tools = cfg / "runtime", cfg / "bin"
     runtime.mkdir(mode=0o700)
     tools.mkdir()
@@ -369,7 +368,7 @@ def hero(work):
     card = Image.open(out / "desktop-layout-card.png").convert("RGBA")
     desk.alpha_composite(card, (round(g["card"]["x"] * s), round(g["card"]["y"] * s)))
 
-    W, H, left, top = 2560, 1600, 180, 360
+    W, H, left, top = 2560, 1600, 180, 320
     colors = theme_colors(THEME)
     canvas = backdrop(wallpaper, colors, W, H)
 
@@ -380,8 +379,8 @@ def hero(work):
     canvas.alpha_composite(view, (left, top))
 
     draw = ImageDraw.Draw(canvas)
-    draw.text((left, 118), TITLE, font=font(92, "SemiBold"), fill=rgb(colors["foreground"]))
-    draw.text((left + 4, 236), TAGLINE, font=font(40), fill=rgb(colors["foreground"]) + (170,))
+    draw.text((left, 86), TITLE, font=font(92, "SemiBold"), fill=rgb(colors["foreground"]))
+    draw.text((left + 4, 204), TAGLINE, font=font(40), fill=rgb(colors["foreground"]) + (170,))
     return canvas.convert("RGB")
 
 
@@ -406,15 +405,27 @@ def pages(work):
     return canvas.convert("RGB")
 
 
+def screenshots(work):
+    out, _ = run(work, ["card:layout", "card:profiles", "card:workspaces", "compact:layout"])
+    for page in ("layout", "profiles", "workspaces"):
+        shutil.copyfile(out / f"card-{page}.png", ROOT / f"screenshots/{page}.png")
+    shutil.copyfile(out / "compact-layout.png", ROOT / "screenshots/compact.png")
+    light, _ = run(work, ["card:layout"], theme="rose-pine")
+    shutil.copyfile(light / "card-layout.png", ROOT / "screenshots/layout-light.png")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--keep", help="keep the work directory here")
-    parser.add_argument("--only", choices=["hero", "pages"], action="append")
+    parser.add_argument("--only", choices=["hero", "pages", "screenshots"], action="append")
     args = parser.parse_args()
     work = Path(tempfile.mkdtemp(prefix="hyprmoncfg-preview."))
     try:
         jobs = {"hero": ("preview.png", hero), "pages": ("preview-pages.png", pages)}
-        for key in args.only or jobs:
+        for key in args.only or [*jobs, "screenshots"]:
+            if key == "screenshots":
+                screenshots(work)
+                continue
             name, make = jobs[key]
             image = make(work)
             image.save(ROOT / name, optimize=True)

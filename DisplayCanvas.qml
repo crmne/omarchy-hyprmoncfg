@@ -188,6 +188,19 @@ BorderSurface {
         enabled: root.selectable
         focusable: root.selectable
         onClicked: root.outputSelected(String(modelData.key))
+
+        // A display kept off still needs its on/off action, so the strip chip
+        // asks for the same context menu as a canvas card.
+        MouseArea {
+          anchors.fill: parent
+          acceptedButtons: Qt.RightButton
+          enabled: root.selectable
+          onClicked: function(mouse) {
+            var key = String(modelData.key)
+            root.outputSelected(key)
+            root.outputContextRequested(key, parent, mouse.x, mouse.y)
+          }
+        }
       }
     }
   }

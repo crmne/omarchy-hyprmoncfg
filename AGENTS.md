@@ -36,6 +36,11 @@ Documentation changes need link/content and whitespace checks, not tests of pros
 
 ## Presentation consistency
 
+- For marketplace and README screenshots, use exactly two simulated displays,
+  a 32-inch 4K monitor on the left and a 16-inch laptop on the right, aligned
+  along the bottom. Prefer a warm neutral theme such as Matte Black. Avoid
+  blue-dominant themes, stacked layouts and extra screens.
+
 - No inline keyboard hints in action labels. Keep shortcuts in footer/help;
   only the numbered 1, 2, 3 navigation tabs are exceptions.
 - Follow the shared design's Accepted display presentation contract. Use shared

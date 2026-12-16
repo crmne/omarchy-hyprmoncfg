@@ -227,3 +227,73 @@ test("the keyboard guide names the letters and drops moves for one display", () 
   assert.match(help, /Shift\+hjkl", action: "Move by 500px"/)
   assert.match(help, /if \(root\.arrangeable\) contextual\.push\(\{\n\s+title: "Selected display"/)
 })
+
+test("the canvas menu turns a display off, or on, but never the last one left on", () => {
+  const ids = actions => actions.map(action => action.id)
+  const off = Model.displayMenuActions({ key: "a", enabled: true, transform: 0 }, false, 2)
+  assert.equal(ids(off)[0], "power")
+  assert.equal(off[0].label, "Turn off display")
+  assert.equal(off[0].enabled, true)
+  assert.deepEqual(ids(off).slice(1), ["0", "1", "2", "3"], "rotation choices follow it")
+  assert.equal(Model.displayMenuActions({ key: "a", enabled: true, transform: 0 }, false, 1)[0].enabled, false,
+    "the last display on cannot be turned off")
+  const on = Model.displayMenuActions({ key: "a", enabled: false, transform: 0 }, false, 1)
+  assert.equal(on[0].label, "Turn on display")
+  assert.equal(on[0].enabled, true)
+  assert.equal(Model.displayMenuActions(null, false, 2)[0].enabled, false)
+})
+
+test("the canvas off action applies and saves a clean draft, and keeps a dirty one", () => {
+  const calls = []
+  const makeRoot = dirty => ({
+    managedChecked: true, editorReady: true, editPending: false, previewTransaction: "",
+    previewPending: false, daemonPreview: null, draftProfile: draft(laptop, desk), draftDirty: dirty,
+    draftName: () => "profile", editOutputs(edits, applyAfter, saveAfter) {
+      calls.push([edits, applyAfter, saveAfter])
+    }
+  })
+  const root = makeRoot(false)
+  panelFunction("setOutputEnabled", root)("desk", false)
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [[[{ output_key: "desk", enabled: false }], true, true]])
+  calls.length = 0
+  root.draftDirty = true
+  panelFunction("setOutputEnabled", root)("desk", false)
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [[[{ output_key: "desk", enabled: false }], false, false]],
+    "no silent apply with other edits")
+  calls.length = 0
+  root.draftProfile = draft(laptop, { ...desk, enabled: false })
+  panelFunction("setOutputEnabled", root)("desk", false)
+  assert.equal(calls.length, 0, "a display already off asks nothing")
+  panelFunction("setOutputEnabled", root)("unknown", false)
+  assert.equal(calls.length, 0, "an unknown key asks nothing")
+})
+
+test("a pending display edit blocks switching profiles", () => {
+  const root = { editPending: true, selectedSavedProfile: draft(desk), draftProfile: draft(laptop) }
+  panelFunction("loadSelectedSavedProfile", root)()
+  assert.equal(root.draftProfile.outputs[0].key, "lap")
+})
+
+test("priority requires a capable daemon and a clean, idle editor", () => {
+  const calls = []
+  const saved = { name: "Desk", priority: 99 }
+  const root = { document: { profiles: [saved] }, prioritySupported: true,
+    backendConnected: true, previewTransaction: "",
+    send(method, params) { calls.push([method, params.name, params.priority]); return "1" } }
+  const adjust = panelFunction("adjustPriority", root)
+  for (const [key, blocked] of Object.entries({ prioritySupported: false, draftDirty: true,
+    previewTransaction: "live", editPending: true, previewPending: true, backendConnected: false })) {
+    const original = root[key]
+    root[key] = blocked
+    adjust("Desk", 1)
+    root[key] = original
+  }
+  adjust("Missing", 1)
+  adjust("Desk", 1)
+  adjust("Desk", -1)
+  assert.deepEqual(calls, [["set_profile_priority", "Desk", 100]])
+  root.priorityPending = false
+  saved.priority = -100
+  adjust("Desk", -1)
+  assert.equal(calls.length, 1)
+})

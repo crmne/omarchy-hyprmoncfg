@@ -77,6 +77,7 @@ Panel {
   property string renameProfileName: ""
   property string renameDraft: ""
   property string renamedProfileName: ""
+  readonly property bool prioritySupported: !!(root.document && root.document.daemon && root.document.daemon.priority_supported === true)
   readonly property bool renameSupported: !!(root.document && root.document.daemon && root.document.daemon.rename_supported === true)
   property string execDraft: ""
   property string deleteProfileName: ""
@@ -104,7 +105,7 @@ Panel {
       || root.previewCoordinator.actionPending === true
       || String(root.previewCoordinator.transactionId || "") !== ""))
   readonly property bool editorRefreshBlocked: !root.opened || root.draftDirty
-    || root.creatingProfile || root.editPending || root.profileModePending
+    || root.creatingProfile || root.editPending || root.profileModePending || root.priorityPending
     || root.editorPreviewBlocked
     || keyCatcher.blocked
   readonly property bool editorSnapshotStale: root.editorRefreshQueued || root.editorRetry
@@ -130,6 +131,7 @@ Panel {
   property string selectedSavedProfileName: ""
   property string profileChoice: ""
   property bool profileModePending: false
+  property bool priorityPending: false
   property bool creatingProfile: false
   property string saveName: ""
   property string previewTransaction: ""
@@ -898,25 +900,34 @@ Panel {
   // holds for the whole chain, and any end to it drops what was left.
   property var outputEditQueue: []
   property bool applyAfterOutputEdits: false
+  // A saved profile in use takes the change with it, so a display switched off
+  // from the canvas menu stays off after hotplug and wake.
+  property bool saveAfterOutputEdits: false
   onEditPendingChanged: if (!root.editPending) {
     root.outputEditQueue = []
     root.applyAfterOutputEdits = false
+    root.saveAfterOutputEdits = false
   }
 
-  function editOutputs(edits, applyAfter) {
+  function editOutputs(edits, applyAfter, saveAfter) {
     if (edits.length === 0 || !root.managedChecked || !root.editorReady || root.editPending
         || root.previewTransaction !== "") return
     root.outputEditQueue = edits.slice(1)
     root.applyAfterOutputEdits = applyAfter === true
+    root.saveAfterOutputEdits = saveAfter === true
     root.editDraft(edits[0])
   }
 
   function finishOutputEdit() {
     var queued = root.outputEditQueue
     var applyAfter = root.applyAfterOutputEdits
+    var saveAfter = root.saveAfterOutputEdits
     root.editPending = false
-    if (queued.length > 0) root.editOutputs(queued, applyAfter)
-    else if (applyAfter) root.applyDraft()
+    if (queued.length > 0) root.editOutputs(queued, applyAfter, saveAfter)
+    else if (applyAfter) {
+      if (saveAfter && root.draftName() !== "") root.previewDraft()
+      else root.applyDraft()
+    }
   }
 
   // Where the externals sat before Mirror, for Extend after a Keep has reloaded
@@ -960,6 +971,25 @@ Panel {
       return
     }
     root.editDraft(edit)
+  }
+
+  // The canvas menu's on/off action, unlike the inspector's Enabled toggle,
+  // applies at once (Keep/Revert) and writes the profile in use, so a display
+  // stays off across hotplug and wake. A draft with other edits only gains the
+  // change, so unrelated edits are never applied with it.
+  function setOutputEnabled(key, enabled) {
+    if (!root.managedChecked || !root.editorReady || root.editPending
+        || root.previewTransaction !== "" || root.previewPending || root.daemonPreview) return
+    var output = Model.outputByKey(root.draftProfile, key)
+    if (!output) return
+    if (output.enabled === enabled) return
+    if (enabled === false && Model.enabledOutputCount(root.draftProfile) <= 1) {
+      root.lastError = Strings.t("error.keepOneEnabled", "At least one display must stay enabled.")
+      return
+    }
+    root.lastError = ""
+    root.editOutputs([{ output_key: String(key), enabled: enabled === true }], !root.draftDirty,
+      !root.draftDirty && root.draftName() !== "")
   }
 
   // ---- Scale descriptions from the daemon's scale_info (sharpness is Go's).
@@ -1264,7 +1294,7 @@ Panel {
   }
 
   function loadSelectedSavedProfile() {
-    if (!root.selectedSavedProfile) return
+    if (root.editPending || !root.selectedSavedProfile) return
     root.draftProfile = Model.clone(root.selectedSavedProfile)
     root.profileDefaults = Model.clone(root.selectedSavedProfile)
     root.workspacePlan = Model.clone(root.selectedSavedWorkspacePlan) || []
@@ -1629,6 +1659,17 @@ Panel {
     root.previewProfile(selected)
   }
 
+  function adjustPriority(name, delta) {
+    if (!root.prioritySupported || !root.backendConnected || root.priorityPending || root.draftDirty
+        || root.editPending || root.previewPending || root.previewTransaction !== "") return
+    const saved = Model.profileSummaryByName(root.document, name)
+    if (!saved || (delta !== 1 && delta !== -1)) return
+    const value = Number(saved.priority || 0) + delta
+    if (!Number.isInteger(value) || value < -100 || value > 100) return
+    root.lastError = ""
+    root.priorityPending = root.send("set_profile_priority", { name: name, priority: value }) !== ""
+  }
+
   function setProfileAutomatic(enabled) {
     if (!root.managedChecked || !root.backendConnected || root.profileModePending || root.previewTransaction !== "") return
     // Pausing pins the saved profile on screen. When none matches, preview the
@@ -1824,6 +1865,7 @@ Panel {
         root.clearPreview(false)
         return
       }
+      if (method === "set_profile_priority") root.priorityPending = false
       if (method === "set_profile_auto") root.profileModePending = false
       if (method === "set_rotation") root.rotationLockPending = false
       root.lastError = String(envelope.error.message || Strings.t("error.requestFailed", "hyprmoncfg request failed"))
@@ -1883,6 +1925,9 @@ Panel {
       previewTimer.start()
     } else if (method === "commit" || method === "revert") {
       root.clearPreview(true)
+    } else if (method === "set_profile_priority") {
+      root.priorityPending = false
+      root.requestEditorState()
     } else if (method === "set_profile_auto") {
       root.profileModePending = false
     } else if (method === "set_rotation") {
@@ -2117,6 +2162,7 @@ Panel {
         root.monitorTopologyRevision++
         root.editPending = false
         root.profileModePending = false
+        root.priorityPending = false
 
         root.statusRetry = false
         root.editorRetry = false
@@ -2627,7 +2673,7 @@ Panel {
       }
       Shortcut {
         sequence: "L"
-        enabled: root.opened && root.expanded && root.activePage === "profiles"
+        enabled: !root.editPending && root.opened && root.expanded && root.activePage === "profiles"
           && !root.keyboardHelpOpen && !root.execEditing && !keyCatcher.blocked
         onActivated: root.loadSelectedSavedProfile()
       }
@@ -5348,12 +5394,18 @@ Panel {
     accent: Commons.Color.accent
     fontFamily: root.fontFamily
     fontSize: Style.font.body
-    property bool available: !root.draftDirty && !root.editPending && !root.previewPending && root.previewTransaction === ""
+    readonly property var summary: Model.profileSummaryByName(root.document, targetName)
+    readonly property int priority: Number(summary && summary.priority || 0)
+    property bool available: !root.priorityPending && !root.draftDirty && !root.editPending && !root.previewPending && root.previewTransaction === ""
     actions: [
       { id: "use", label: Strings.t("action.useProfile", "Use this profile"), enabled: available && root.managedChecked },
       { id: "edit", label: Strings.t("action.editLayout", "Edit layout"), enabled: available },
       { id: "exec", label: Strings.t("action.editCommandMenu", "Edit post-apply command…"), enabled: available }
     ].concat(root.renameSupported ? [{ id: "rename", label: Strings.t("action.renameMenu", "Rename…"), enabled: available }] : [])
+      .concat(root.prioritySupported && summary ? [
+        { id: "raise", label: Strings.t("action.raisePriority", "Raise priority to %1", priority + 1), enabled: available && priority < 100 },
+        { id: "lower", label: Strings.t("action.lowerPriority", "Lower priority to %1", priority - 1), enabled: available && priority > -100 }
+      ] : [])
       .concat([{ id: "delete", label: Strings.t("action.deleteMenu", "Delete…"), enabled: available }])
     onVisibleChanged: if (visible) targetName = root.selectedSavedProfileName
     onClosed: Qt.callLater(function() { keyCatcher.forceActiveFocus() })
@@ -5362,6 +5414,7 @@ Panel {
       if (action === "use") root.activateSelectedSavedProfile()
       else if (action === "edit") root.loadSelectedSavedProfile()
       else if (action === "exec") root.beginExecEdit()
+      else if (action === "raise" || action === "lower") root.adjustPriority(targetName, action === "raise" ? 1 : -1)
       else if (action === "rename") root.beginRename()
       else if (action === "delete") root.deleteSelectedSavedProfile()
     }
@@ -5371,6 +5424,7 @@ Panel {
     id: rotateMenu
     parent: keyCatcher
     property string targetKey: ""
+    startIndex: 0
     preferredWidth: Style.space(160)
     rowHeight: Style.space(36)
     foreground: root.foreground
@@ -5378,10 +5432,15 @@ Panel {
     accent: Commons.Color.accent
     fontFamily: root.fontFamily
     fontSize: Style.font.body
-    actions: Model.rotationMenuActions(Model.outputByKey(root.draftProfile, targetKey),
-      Model.rotationAutoSupported(root.editorDocument.displays, targetKey))
+    actions: Model.displayMenuActions(Model.outputByKey(root.draftProfile, targetKey),
+      Model.rotationAutoSupported(root.editorDocument.displays, targetKey),
+      Model.enabledOutputCount(root.draftProfile))
     onClosed: Qt.callLater(function() { keyCatcher.forceActiveFocus() })
-    onChosen: function(value) { root.rotateOutput(targetKey, value) }
+    onChosen: function(value) {
+      if (value !== "power") { root.rotateOutput(targetKey, value); return }
+      var output = Model.outputByKey(root.draftProfile, targetKey)
+      root.setOutputEnabled(targetKey, !(output && output.enabled !== false))
+    }
   }
 
   FocusScope {

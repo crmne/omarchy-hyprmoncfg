@@ -6,11 +6,11 @@ https://github.com/user-attachments/assets/d3da78df-2280-481b-b38d-a48bb28dc2e6
 
 The film animates a rebuild of the panel that is checked against real captures, with sample displays. [Download it in full quality](https://github.com/crmne/omarchy-hyprmoncfg/releases/download/v2.7.0/hyprmoncfg-panel-film.mp4).
 
-![The hyprmoncfg panel open on Layout under the Omarchy bar, with three fictional displays](preview.png)
+![The hyprmoncfg panel open on Layout under the Omarchy bar, with a 32-inch 4K monitor beside a 16-inch laptop](preview.png)
 
 Version 2.8 lets you hide the bar icon and open the editor from your own menu, and keeps the panel expanded while you preview a layout. The panel draws your displays as screens on a stage, sizes itself to what it shows, and gives every setting a control that fits it. The companion TUI shares the same design, placement rules and display terminology, with native keyboard-first controls. See the [release notes](design/releases/2.8.0.md) for highlights.
 
-Screenshots show the actual panel with synthetic display/profile data in an isolated capture host, not a live hardware test. The preview above and the pages below are rendered by `tools/render-preview.py`: the real bar widget and panel in Omarchy's ethereal theme, fed by a fake hyprmoncfg daemon serving fictional displays and profiles.
+The screenshots show the real panel in Omarchy’s Matte Black theme. `tools/render-preview.py` simulates a 32-inch 4K monitor on the left and a 16-inch laptop on the right, with their bottom edges aligned. A private test daemon supplies the displays and saved profiles.
 
 ![The Workspaces and Profiles pages, with fictional displays and saved profiles](preview-pages.png)
 
@@ -110,7 +110,9 @@ A small background service is what watches for this. It catches hotplug, lid and
 
 - Main pages are now `1 Layout`, `2 Workspaces`, `3 Profiles`; the 2/3 shortcuts have swapped
 - Off and mirrored displays have selectable cards; select an off display to edit its Enabled setting
+- Right-click a canvas card or an Off display to turn it off or on. With no pending edits, confirm the preview with Keep to save the active profile. If you have other edits, the change stays in your draft until you apply it.
 - Profile actions are available with right-click, the visible menu button, or `Shift+F10`; deletion asks for confirmation
+- When the daemon supports profile priority, use the saved profile menu to raise or lower it. Higher values break ties between equally good automatic matches. The default is zero.
 - Use a saved profile directly with a 30-second preview; automatic selection need not be disabled first
 - Setup status and Create profile are available in compact and expanded views; the expanded header groups Identify all, Keys, TUI, and Compact without duplicating setup text
 - Canvas and Identify use connector, model with whole-inch size, resolution/refresh, scale/position, and workspaces without display numbering or logical desktop dimensions; the inspector separates Model and Panel size

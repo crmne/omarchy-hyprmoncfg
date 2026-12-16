@@ -9,6 +9,8 @@ FocusScope {
   visible: false
   property real preferredWidth: 260
   property string targetName: ""
+  // The row the keyboard starts on; -1 keeps the checked row, as before.
+  property int startIndex: -1
   property var actions: []
   property color foreground: "#eeeeee"
   property color backgroundColor: "#252525"
@@ -41,7 +43,9 @@ FocusScope {
     card.x = Math.max(0, Math.min(point.x, width - card.width))
     card.y = point.y + card.height <= height ? point.y
       : Math.max(0, point.y - (atPointer ? 0 : anchor.height) - card.height)
-    currentIndex = Math.max(0, actions.findIndex(function(action) { return action.checked === true }))
+    currentIndex = root.startIndex >= 0
+      ? Math.min(root.startIndex, Math.max(0, actions.length - 1))
+      : Math.max(0, actions.findIndex(function(action) { return action.checked === true }))
     visible = true
     forceActiveFocus()
   }
