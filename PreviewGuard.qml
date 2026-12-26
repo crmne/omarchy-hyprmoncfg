@@ -10,6 +10,7 @@ import "Model.js" as Model
 import "IdentifyModel.js" as IdentifyModel
 import "WorkspacePicker.js" as Picker
 import "Strings.js" as Strings
+import "Bridge.js" as Bridge
 
 // Display previews can rebuild every per-monitor bar instance. Keep the
 // safety decision in a shell-level service so the confirmation is already on
@@ -415,7 +416,11 @@ Item {
     }
   }
 
-  Component.onCompleted: backendSocket.connected = root.socketPath !== "/hyprmoncfgd.sock"
+  Component.onCompleted: {
+    backendSocket.connected = root.socketPath !== "/hyprmoncfgd.sock"
+    Bridge.publish(root)
+  }
+  Component.onDestruction: Bridge.clear(root)
   signal previewFinished()
 
   Socket {

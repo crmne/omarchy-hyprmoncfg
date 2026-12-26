@@ -422,16 +422,12 @@ Panel {
   readonly property string socketPath: root.runtimeDir + "/hyprmoncfgd.sock"
   readonly property string installFailurePath: root.runtimeDir + "/hyprmoncfg-panel-install.failed"
   readonly property string installCompletePath: root.runtimeDir + "/hyprmoncfg-panel-install.complete"
-  readonly property var previewCoordinator: {
-    var host = root.bar && root.bar.shell ? root.bar.shell : null
-    if (!host) return null
-    if (typeof host.serviceFor === "function") {
-      var own = null
-      try { own = host.serviceFor(root.moduleName) } catch (e) { own = null }
-      if (own) return own
-    }
-    var services = host._services || null
-    return services && services[root.moduleName] ? services[root.moduleName] : null
+  readonly property var previewCoordinator: serviceLookup.service
+  ServiceLookup {
+    id: serviceLookup
+    shell: root.bar && root.bar.shell ? root.bar.shell : null
+    moduleName: root.moduleName
+    held: root.previewPending || root.previewTransaction !== ""
   }
   readonly property bool barIconDimmed: root.installationStateKnown
     && root.compatible

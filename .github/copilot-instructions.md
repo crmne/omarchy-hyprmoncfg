@@ -53,7 +53,8 @@ do not require an unrelated pull request to implement the entire design.
 - `PreviewGuard.qml` is a persistent service because monitor changes can rebuild
   every per-monitor bar instance. Keep preview transaction state and input
   recovery there. The panel may coordinate with it, but must still handle a
-  disconnected service safely.
+  disconnected service safely. `ServiceLookup.qml` finds it: replacement and
+  cloned bars give widgets no `serviceFor`, so there it comes from `Bridge.js`.
 - `Panel.qml` communicates with `hyprmoncfgd` over newline-delimited JSON at
   protocol version 1. Validate envelopes, correlate request IDs, serialize
   conflicting asynchronous edits, and prevent delayed responses from replacing
